@@ -1537,21 +1537,10 @@ std::optional<base::unique_fd> Output::composeSurfaces(
                                             clientCompositionLayers);
     }
 
-    // We boost GPU frequency here because there will be color spaces conversion
-    // or complex GPU shaders and it's expensive. We boost the GPU frequency so that
-    // GPU composition can finish in time. We must reset GPU frequency afterwards,
-    // because high frequency consumes extra battery.
-    const bool expensiveBlurs = mLayerRequestingBackgroundBlur != nullptr;
-    const bool expensiveRenderingExpected = expensiveBlurs ||
-            std::any_of(clientCompositionLayers.begin(), clientCompositionLayers.end(),
-                        [outputDataspace =
-                                 clientCompositionDisplay.outputDataspace](const auto& layer) {
-                            return layer.sourceDataspace != ui::Dataspace::UNKNOWN
-                                    && layer.sourceDataspace != outputDataspace;
-                        });
-    if (expensiveRenderingExpected) {
-        setExpensiveRenderingExpected(true);
-    }
+    // Blur shaders are expensive. Update the hint in both directions so a transition to
+    // non-blurred GPU composition releases the boost without waiting for hardware composition.
+    const bool expensiveRenderingExpected = mLayerRequestingBackgroundBlur != nullptr;
+    setExpensiveRenderingExpected(expensiveRenderingExpected);
 
     std::vector<renderengine::LayerSettings> clientRenderEngineLayers;
     clientRenderEngineLayers.reserve(clientCompositionLayers.size());

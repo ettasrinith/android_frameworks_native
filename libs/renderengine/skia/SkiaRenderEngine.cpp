@@ -374,6 +374,8 @@ void SkiaRenderEngine::finishRenderingAndAbandonContexts() {
     // before ~SkiaGpuContext is called.
     mTextureCleanupMgr.setDeferredStatus(false);
     mTextureCleanupMgr.cleanup();
+    mCompositionLayerSurface.reset();
+    mBlurInputCopySurface.reset();
 
     // ~SkiaGpuContext must be called before GPU API contexts are torn down.
     mContext.reset();
@@ -1010,7 +1012,21 @@ void SkiaRenderEngine::drawLayersInternal(
                 }
             }
             if (requiresCompositionLayer) {
-                activeSurface = dstSurface->makeSurface(dstSurface->imageInfo());
+                // Kept across frames: Skia's cache drops it once full and a fade then allocates every frame
+                if (!mCompositionLayerSurface ||
+                    mCompositionLayerSurface->imageInfo() != dstSurface->imageInfo() ||
+                    mCompositionLayerSurface->recordingContext() !=
+                            dstSurface->recordingContext()) {
+                    mCompositionLayerSurface = dstSurface->makeSurface(dstSurface->imageInfo());
+                }
+                if (mCompositionLayerSurface) {
+                    // Switching away from this layer below does not restore its canvas, so drop
+                    // what the previous frame left on it.
+                    mCompositionLayerSurface->getCanvas()->restoreToCount(1);
+                    activeSurface = mCompositionLayerSurface;
+                } else {
+                    activeSurface = dstSurface->makeSurface(dstSurface->imageInfo());
+                }
                 canvas = mCapture->tryOffscreenCapture(activeSurface.get(), &offscreenCaptureState);
                 blurCompositionLayer = &layer;
                 break;
@@ -1149,8 +1165,27 @@ void SkiaRenderEngine::drawLayersInternal(
                     if (requiresCrossFadeWithBlurInput) {
                         // If we require cross fading with the blur input, we need to make sure we
                         // make a copy of the surface to the image since we will be writing to the
-                        // surface while sampling the blurInput.
-                        blurInput = activeSurface->makeImageSnapshot();
+                        // surface while sampling the blurInput. Copy into a surface kept across
+                        // frames: a snapshot would be copied on write into a freshly allocated
+                        // full-screen image every frame, which stalls RenderEngine for several ms.
+                        if (!mBlurInputCopySurface ||
+                            mBlurInputCopySurface->imageInfo() != activeSurface->imageInfo() ||
+                            mBlurInputCopySurface->recordingContext() !=
+                                    activeSurface->recordingContext()) {
+                            mBlurInputCopySurface =
+                                    activeSurface->makeSurface(activeSurface->imageInfo());
+                        }
+                        if (mBlurInputCopySurface) {
+                            SkPaint copyPaint;
+                            copyPaint.setBlendMode(SkBlendMode::kSrc);
+                            SkCanvas* copyCanvas = mBlurInputCopySurface->getCanvas();
+                            copyCanvas->restoreToCount(1);
+                            copyCanvas->drawImage(activeSurface->makeTemporaryImage(), 0, 0,
+                                                  SkSamplingOptions(), &copyPaint);
+                            blurInput = mBlurInputCopySurface->makeTemporaryImage();
+                        } else {
+                            blurInput = activeSurface->makeImageSnapshot();
+                        }
                     } else {
                         blurInput = activeSurface->makeTemporaryImage();
                     }
