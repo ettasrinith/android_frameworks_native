@@ -79,6 +79,8 @@ private:
     mutable std::mutex mRenderingMutex;
     std::shared_ptr<AutoBackendTexture::LocalRef> mUnprotectedTextures[kMaxSurfaces];
     std::shared_ptr<AutoBackendTexture::LocalRef> mProtectedTextures[kMaxSurfaces];
+    mutable sk_sp<SkSurface> mCachedSurfaces[kMaxSurfaces];
+    mutable sk_sp<SkSurface> mCachedProtectedSurfaces[kMaxSurfaces];
     ui::Size mUnprotectedDisplaySize;
     ui::Size mProtectedDisplaySize;
 
