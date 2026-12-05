@@ -312,7 +312,7 @@ FLAG_MANAGER_ACONFIG_FLAG(window_blur_kawase2_preallocate_buffers, "");
 
 /// Trunk stable server (R/W) flags ///
 /// IMPORTANT - please keep alphabetized to reduce merge conflicts
-FLAG_MANAGER_ACONFIG_FLAG(adpf_gpu_sf, "")
+FLAG_MANAGER_ACONFIG_FLAG(adpf_gpu_sf, "debug.sf.adpf_gpu_sf")
 FLAG_MANAGER_ACONFIG_FLAG(align_adpf_with_sf_opt_policy, "");
 FLAG_MANAGER_ACONFIG_FLAG(bugfix_layer_caching_color_inversion_flickering,
                           "debug.sf.layer_caching_color_inversion_flickering_fix");
