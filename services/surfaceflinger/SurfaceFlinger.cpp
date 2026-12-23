@@ -2494,7 +2494,6 @@ status_t SurfaceFlinger::setDisplayBrightness(const sp<IBinder>& displayToken,
                    }
                } else {
                    SFTRACE_FORMAT("%s (invalid display token) %s", whence,
-                                  to_string(display->getId()).c_str(),
                                   brightness.toString().c_str());
                    ALOGE("%s: Invalid display token %p", whence, displayToken.get());
                    return ftl::yield<status_t>(NAME_NOT_FOUND);
