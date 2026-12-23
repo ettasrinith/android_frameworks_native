@@ -151,6 +151,15 @@ base::unique_fd GraphiteVkRenderEngine::flushAndSubmit(SkiaGpuContext* context, 
     // Minimal Recording setup. Required even if there are no incoming semaphores to wait on, and if
     // creating the outgoing signaling semaphore fails.
     std::unique_ptr<graphite::Recording> recording = context->graphiteRecorder()->snap();
+    if (!recording) {
+        // snap() failed to create a valid recording (transferToRecording or
+        // prepareResources failed in Recorder::snap). There is nothing to
+        // insert or submit this frame. Staged wait semaphores stay staged
+        // for the next submit; return an invalid fence for this frame
+        // instead of inserting a null recording.
+        ALOGE("Graphite snap() returned null recording; skipping submit");
+        return base::unique_fd(-1);
+    }
     graphite::InsertRecordingInfo insertInfo;
     insertInfo.fRecording = recording.get();
 
